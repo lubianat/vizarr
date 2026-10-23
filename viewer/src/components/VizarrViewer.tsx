@@ -7,11 +7,13 @@ import { ViewStateContext, useViewState } from "../hooks";
 import { createSourceData } from "../io";
 import {
   type ImageLayerConfig,
+  type LabelHoverMode,
   type ViewState,
   type ViewportSize,
   currentImageBoundsAtom,
   currentTInfoAtom,
   currentZInfoAtom,
+  labelHoverAtom,
   redirectObjAtom,
   setTSliceAtom,
   setZSliceAtom,
@@ -50,6 +52,8 @@ export interface VizarrViewerProps {
   pluginCursor?: string;
   onPluginClick?: (coordinate: [number, number]) => boolean;
   onPluginHover?: (coordinate: [number, number] | null) => void;
+  /** Only draw labels under the mouse: the hovered label ("label") or its whole label image ("layer"). */
+  labelHover?: LabelHoverMode;
   children?: React.ReactNode;
 }
 
@@ -130,8 +134,11 @@ function VizarrViewerComponent({
   pluginCursor,
   onPluginClick,
   onPluginHover,
+  labelHover,
   children,
 }: VizarrViewerProps) {
+  const setLabelHover = useSetAtom(labelHoverAtom);
+  React.useEffect(() => setLabelHover(labelHover), [labelHover, setLabelHover]);
   const setSourceInfo = useSetAtom(sourceInfoAtom);
   const setViewStateAtom = useSetAtom(viewStateAtom);
   const sourceError = useAtomValue(sourceErrorAtom);

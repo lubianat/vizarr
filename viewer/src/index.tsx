@@ -7,6 +7,6 @@ export type { VizarrViewerProps, ViewerInfo } from "./components/VizarrViewer";
 export { createViewer } from "./api";
 export type { VizarrViewer } from "./api";
 
-export type { ViewState, ImageLayerConfig, ViewportSize } from "./state";
+export type { ViewState, ImageLayerConfig, ViewportSize, LabelHoverMode } from "./state";
 
 export { useViewState, ViewStateContext } from "./hooks";

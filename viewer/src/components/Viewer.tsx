@@ -1,10 +1,10 @@
 import { ScaleBarLayer } from "@hms-dbmi/viv";
 import DeckGL, { type Layer, OrthographicView } from "deck.gl";
-import { useAtom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import * as React from "react";
 import { useViewState } from "../hooks";
 import { useAxisNavigation } from "../hooks/useAxisNavigation";
-import { layerAtoms, viewportAtom } from "../state";
+import { hoveredLabelsAtom, labelHoverAtom, layerAtoms, viewportAtom } from "../state";
 import { fitImageToViewport, getLayerSize, resolveLoaderFromLayerProps } from "../utils";
 
 import type { DeckGLRef, OrthographicViewState, PickingInfo } from "deck.gl";
@@ -23,6 +23,8 @@ export default function Viewer({ additionalLayers = [], pluginCursor, onPluginCl
   const [viewport, setViewport] = useAtom(viewportAtom);
   const [viewState, setViewState] = useViewState();
   const layers = useAtomValue(layerAtoms);
+  const labelHover = useAtomValue(labelHoverAtom);
+  const setHoveredLabels = useSetAtom(hoveredLabelsAtom);
   const firstLayer = layers[0] as VizarrLayer;
 
   const axisNavigationSnackbar = useAxisNavigation(deckRef);
@@ -158,8 +160,22 @@ export default function Viewer({ additionalLayers = [], pluginCursor, onPluginCl
     (info: PickingInfo) => {
       const coord = info.coordinate ? ([info.coordinate[0], info.coordinate[1]] as [number, number]) : null;
       onPluginHover?.(coord);
+      if (!labelHover) return;
+      // Pick each label image separately so overlapping ones are all revealed
+      // (pickMultipleObjects keeps returning the top label image instead of looking beneath it)
+      const deck = deckRef.current?.deck;
+      const next = new Map<string, number>();
+      for (const layer of coord && deck ? layers : []) {
+        if (!(layer instanceof LabelLayer)) continue;
+        const pick = deck?.pickObject({ x: info.x, y: info.y, layerIds: [`${layer.id}-`] });
+        const label = (pick as GrayscaleBitmapLayerPickingInfo | null)?.label;
+        if (label) next.set(layer.id, label);
+      }
+      setHoveredLabels((prev) =>
+        prev.size === next.size && [...next].every(([id, label]) => prev.get(id) === label) ? prev : next,
+      );
     },
-    [onPluginHover],
+    [onPluginHover, labelHover, setHoveredLabels, layers],
   );
 
   // ---- Cursor ----

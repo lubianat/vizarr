@@ -12,8 +12,10 @@ import "./codecs/register";
 import { ViewStateContext } from "./hooks";
 import {
   type ImageLayerConfig,
+  type LabelHoverMode,
   type ViewState,
   addImageAtom,
+  labelHoverAtom,
   redirectObjAtom,
   sourceErrorAtom,
   viewStateAtom,
@@ -34,7 +36,10 @@ export interface VizarrViewer {
   destroy(): void;
 }
 
-export function createViewer(element: HTMLElement, options: { menuOpen?: boolean } = {}): Promise<VizarrViewer> {
+export function createViewer(
+  element: HTMLElement,
+  options: { menuOpen?: boolean; labelHover?: LabelHoverMode } = {},
+): Promise<VizarrViewer> {
   const ref = React.createRef<VizarrViewer>();
   const emitter = typedEmitter<Events>();
   const viewStateAtomWithEffect: PrimitiveAtom<ViewState | null> = atom(
@@ -56,6 +61,8 @@ export function createViewer(element: HTMLElement, options: { menuOpen?: boolean
     const redirectObj = useAtomValue(redirectObjAtom);
     const addImage = useSetAtom(addImageAtom);
     const setViewState = useSetAtom(viewStateAtomWithEffect);
+    const setLabelHover = useSetAtom(labelHoverAtom);
+    React.useEffect(() => setLabelHover(options.labelHover), [setLabelHover, options.labelHover]);
     React.useImperativeHandle(
       ref,
       () => ({

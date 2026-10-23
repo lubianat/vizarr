@@ -28,6 +28,9 @@ export interface LabelLayerProps {
   modelMatrix: Matrix4;
   colors?: ReadonlyArray<OmeColor>;
   pickable?: boolean;
+  /** 0: always draw, 1: draw only `hoveredLabel`, 2: draw everything while `hoveredLabel` is non-zero */
+  hoverMode?: 0 | 1 | 2;
+  hoveredLabel?: number;
 }
 
 export interface GrayscaleBitmapLayerPickingInfo extends BitmapLayerPickingInfo {
@@ -161,12 +164,15 @@ export class LabelLayer extends TileLayer<LabelPixelData, LabelLayerProps> {
     utils.assert(props.extent, "missing extent");
     const [_x0, _y0, width, height] = props.extent;
     return new GrayscaleBitmapLayer({
-      id: `tile-${tile.index.x}.${tile.index.y}.${tile.index.z}-${props.id}`,
+      // Prefixed by the parent id so `deck.pickObject({ layerIds })` can target one label image
+      id: `${props.id}-tile-${tile.index.x}.${tile.index.y}.${tile.index.z}`,
       pixelData: data,
       opacity: props.opacity,
       modelMatrix: props.modelMatrix,
       colorTexture: this.state.colorTexture,
       valueMap: this.state.valueMap,
+      hoverMode: this.props.hoverMode ?? 0,
+      hoveredLabel: this.props.hoveredLabel ?? 0,
       bounds: [clamp(left, 0, width), clamp(top, 0, height), clamp(right, 0, width), clamp(bottom, 0, height)],
       // For underlying class
       image: new ImageData(data.width, data.height),
@@ -217,6 +223,8 @@ export class GrayscaleBitmapLayer extends BitmapLayer<{
   colorTexture: Texture;
   valueMap?: Map<number, string | number | null>;
   modelMatrixInverse?: Matrix4;
+  hoverMode: number;
+  hoveredLabel: number;
 }> {
   static layerName = "VizarrGrayscaleBitmapLayer";
   // @ts-expect-error - only way to extend the base state type
@@ -292,6 +300,8 @@ uniform sampler2D colorTexture;
 uniform float colorTextureWidth;
 uniform float colorTextureHeight;
 uniform float opacity;
+uniform float hoverMode;
+uniform float hoveredLabel;
 
 in vec2 vTexCoord;
 out vec4 fragColor;
@@ -302,7 +312,11 @@ void main() {
   float y = (floor(float(index) / colorTextureWidth) + 0.5) / colorTextureHeight;
   vec2 uv = vec2(x, y);
   vec3 color = texture(colorTexture, uv).rgb;
-  fragColor = vec4(color, ((index > 0) ? 1.0 : 0.0) * opacity);
+  // Hidden labels stay pickable, otherwise hovering could never reveal them
+  bool show = picking.isActive > 0.5 || hoverMode == 0.0
+    || (hoverMode == 1.0 && float(index) == hoveredLabel)
+    || (hoverMode == 2.0 && hoveredLabel > 0.0);
+  fragColor = vec4(color, ((index > 0 && show) ? 1.0 : 0.0) * opacity);
 }
 `,
     };
@@ -343,12 +357,14 @@ void main() {
 
   draw(opts: unknown) {
     const { model, texture } = this.state;
-    const { colorTexture } = this.props;
+    const { colorTexture, hoverMode, hoveredLabel } = this.props;
 
     if (model && texture && colorTexture) {
       model.setUniforms({
         colorTextureWidth: colorTexture.width,
         colorTextureHeight: colorTexture.height,
+        hoverMode,
+        hoveredLabel,
       });
       model.setBindings({
         grayscaleTexture: texture,

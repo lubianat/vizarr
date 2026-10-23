@@ -30,13 +30,14 @@ export default function App() {
     }
   }, []);
 
-  const { sources, viewState, enableRoi } = React.useMemo(() => {
+  const { sources, viewState, enableRoi, labelHover } = React.useMemo(() => {
     const url = new URL(urlString);
     const { searchParams } = url;
     return {
       sources: searchParams.getAll("source"),
       viewState: parseViewStateFromUrl(),
       enableRoi: searchParams.get("roi") === "1",
+      labelHover: (["label", "layer"] as const).find((m) => m === searchParams.get("labelHover")),
     };
   }, [urlString]);
 
@@ -84,6 +85,7 @@ export default function App() {
         viewState={viewState}
         onViewStateChange={handleViewStateChange}
         onViewerStateChange={setViewerInfo}
+        labelHover={labelHover}
         additionalLayers={enableRoi ? layers : undefined}
         pluginCursor={enableRoi ? cursor : undefined}
         onPluginClick={enableRoi ? onClick : undefined}

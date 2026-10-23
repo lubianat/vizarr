@@ -305,18 +305,31 @@ const layerInstanceFamily = atomFamily((a: Atom<LayerState>) =>
   }),
 );
 
+export type LabelHoverMode = "label" | "layer";
+/** When set, labels are only drawn under the mouse: the hovered label, or its whole label image. */
+export const labelHoverAtom = atom<LabelHoverMode | undefined>(undefined);
+/** Hovered label value per LabelLayer id (several when label images overlap). */
+export const hoveredLabelsAtom = atom<Map<string, number>>(new Map());
+
+const HOVER_MODES = { label: 1, layer: 2 } as const;
+
 const imageLabelsIstanceFamily = atomFamily((a: Atom<LayerState>) =>
   atom((get) => {
     const { on, labels, layerProps } = get(a);
     if (!on || !labels) {
       return [];
     }
+    const hoverMode = get(labelHoverAtom);
+    const hovered = get(hoveredLabelsAtom);
     return labels.map((label) =>
-      label.on
+      // ponytail: hover mode forces labels on, otherwise users must toggle each one before hovering works
+      label.on || hoverMode
         ? new LabelLayer({
             ...label.layerProps,
             selection: label.transformSourceSelection(layerProps.selections[0]),
             pickable: true,
+            hoverMode: hoverMode ? HOVER_MODES[hoverMode] : 0,
+            hoveredLabel: hovered.get(`labels-${label.layerProps.id}`) ?? 0,
           })
         : null,
     );
